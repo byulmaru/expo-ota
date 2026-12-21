@@ -53,7 +53,8 @@ jobs:
       manifest_url: ${{ steps.publish.outputs.manifest-url }}
     runs-on: ubuntu-24.04
     env:
-      OPENBAO_ADDR: https://openbao.tail1fdd55.ts.net
+      OPENBAO_ADDR: https://openbao-1.tail1fdd55.ts.net
+      OPENBAO_AUDIENCE: https://openbao.tail1fdd55.ts.net
     concurrency:
       cancel-in-progress: false
       group: expo-ota-${{ inputs.project }}-${{ inputs.platform }}-${{ inputs.channel }}-${{ inputs.runtime_version }}
@@ -109,7 +110,7 @@ jobs:
         uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
         with:
           exportEnv: false
-          jwtGithubAudience: ${{ env.OPENBAO_ADDR }}
+          jwtGithubAudience: ${{ env.OPENBAO_AUDIENCE }}
           method: jwt
           path: github-actions
           role: expo-ota-publish
