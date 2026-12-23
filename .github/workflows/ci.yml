@@ -24,4 +24,5 @@ jobs:
       - run: pnpm check:action
       - run: pnpm test:action
       - run: pnpm build:action
+      - run: git add -N action/dist
       - run: git diff --exit-code action/dist
