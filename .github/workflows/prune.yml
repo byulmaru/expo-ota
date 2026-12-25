@@ -1,0 +1,58 @@
+name: Prune unused Expo OTA launch bundles
+
+on:
+  schedule:
+    - cron: "0 19 * * 0"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+concurrency: prune-launch-bundles
+
+jobs:
+  prune:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Connect to Tailscale for OpenBao
+        uses: tailscale/github-action@780049a30b6ff5c378a9e7b389d15ece7a204888
+        with:
+          audience: ${{ vars.TAILSCALE_AUDIENCE }}
+          oauth-client-id: ${{ vars.TAILSCALE_OAUTH_CLIENT_ID }}
+          tags: tag:github-actions
+
+      - name: Read R2 credentials from OpenBao
+        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc
+        with:
+          jwtGithubAudience: https://openbao.tail1fdd55.ts.net
+          method: jwt
+          path: github-actions
+          role: app-expo-ota-prune
+          secrets: |
+            secret/data/expo-ota/r2 access_key_id | AWS_ACCESS_KEY_ID ;
+            secret/data/expo-ota/r2 secret_access_key | AWS_SECRET_ACCESS_KEY
+          url: https://openbao.tail1fdd55.ts.net
+
+      - name: Delete launch bundles unused and older than 14 days
+        shell: bash
+        env:
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET: ${{ vars.EXPO_OTA_R2_BUCKET }}
+        run: |
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix releases/ --output json > objects.json
+          jq -r '.Contents[].Key | select(endswith("/manifest.json"))' objects.json > manifests.txt
+          while read -r key; do
+            aws s3 cp "s3://$BUCKET/$key" - | tr -d '\r' | grep '^{' | jq -r '.launchAsset.url | split("/") | last' >> used.txt
+          done < manifests.txt
+          jq -r --rawfile used used.txt '
+            .Contents[]
+            | select((.LastModified[:19] + "Z" | fromdate) < now - 14 * 86400)
+            | .Key
+            | select(test("^releases/[^/]+/assets/launch/[0-9a-f]{64}$"))
+            | select(split("/") | last | IN($used | split("\n")[]) | not)
+          ' objects.json > unused.txt
+          while read -r key; do
+            aws s3 rm "s3://$BUCKET/$key"
+          done < unused.txt
