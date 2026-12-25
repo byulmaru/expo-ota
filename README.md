@@ -57,7 +57,7 @@ The channel is part of the manifest URL in this contract. It must be a non-empty
 
 Rollback should republish known-good assets in a new multipart manifest with a new UUID and a strictly later `createdAt`, sign the exact JSON part bytes, and overwrite the fixed tuple object. The shared global asset objects remain available for any manifest that references them. Copying older bytes only changes what the static host serves; an older `createdAt` does not force clients that already applied a newer update to downgrade.
 
-Existing tuple-local release objects from the previous layout and legacy flat `assets/{sha256}` objects are outside publisher scope. After every desired tuple has been republished so its manifest references the new project-scoped URLs, they may be removed as a one-time external/manual migration. Changed, unreferenced global assets remain until separately approved external cleanup. See the [Expo asset response contract](https://docs.expo.dev/technical-specs/expo-updates-1/#asset-response).
+Existing tuple-local release objects from the previous layout and legacy flat `assets/{sha256}` objects are outside publisher scope. After every desired tuple has been republished so its manifest references the new project-scoped URLs, they may be removed as a one-time external/manual migration. The weekly `.github/workflows/prune.yml` deletes old launch bundles that no manifest references. Unreferenced regular assets remain until separately approved external cleanup. See the [Expo asset response contract](https://docs.expo.dev/technical-specs/expo-updates-1/#asset-response).
 
 ## Reusable Vault publisher workflow
 
